@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Steruj strzałkami, WSAD albo przesuwając palcem. Spacja zatrzymuje grę.">
+  <title>Snake</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Snake</h1>
+  <p class="lead">Steruj strzałkami, WSAD albo przesuwając palcem. Spacja zatrzymuje grę.</p>
+  <div class="top">
+    <div class="score">Punkty <b id="score">0</b></div>
+    <div class="score">Rekord <b id="best">0</b></div>
+  </div>
+  <div class="stage">
+    <canvas id="board" aria-label="Plansza gry Snake"></canvas>
+    <div id="overlay"><strong id="title">Gotowy?</strong><span id="text">Złote jabłko daje 3 punkty, ale szybko znika.</span><button type="button" class="primary" id="play">Graj</button></div>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
