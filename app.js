@@ -1,15 +1,33 @@
-import { delay, newGame, SIZE, step, turn } from "./logic.js";
+import { addScore, autopilot, delay, DIRECTIONS, newGame, SIZE, step, turn } from "./logic.js";
+import { $, el, read, write } from "./ui.js";
 
-const $ = (id) => document.getElementById(id);
 const canvas = $("board");
 const context = canvas.getContext("2d");
 const KEYS = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+const MODES = { map: ["empty", "pillars", "cross", "rooms"], speed: ["easy", "normal", "hard"] };
 let state = newGame();
 let running = false;
+let assisted = false;
 let timer = 0;
-let best = 0;
 let touch = null;
-try { best = Number(localStorage.getItem("snake-best")) || 0; } catch { best = 0; }
+let scores = {};
+try { scores = JSON.parse(read("snake-scores")) ?? {}; } catch { scores = {}; }
+
+const settings = () => ({ map: $("map").value, speed: $("speed").value, wrap: $("wrap").checked });
+const board = () => { const { map, speed, wrap } = settings(); return `${map}-${speed}-${wrap ? "bez-scian" : "sciany"}`; };
+const ranking = () => (Array.isArray(scores[board()]) ? scores[board()].filter((x) => Number.isInteger(x?.score)) : []);
+
+function renderRanking() {
+  const list = ranking();
+  $("ranking").replaceChildren(...(list.length ? list.map((x) => el("li", {}, el("b", { textContent: x.score }), ` · ${String(x.date)}`)) : [el("li", { className: "empty", textContent: "Brak wyników dla tych ustawień." })]));
+}
+
+function restart() {
+  state = newGame(settings());
+  assisted = $("auto").checked;
+  renderRanking();
+  draw();
+}
 
 function draw() {
   const ratio = devicePixelRatio || 1;
@@ -20,6 +38,12 @@ function draw() {
   for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
     context.fillStyle = (x + y) % 2 ? "#16301c" : "#19361f";
     context.fillRect(x * size, y * size, size + 1, size + 1);
+  }
+  for (const wall of state.walls) {
+    context.fillStyle = "#5b6b61";
+    context.beginPath();
+    context.roundRect(wall.x * size + 1, wall.y * size + 1, size - 2, size - 2, size * 0.18);
+    context.fill();
   }
   const apple = (p, color) => {
     context.fillStyle = color;
@@ -35,11 +59,15 @@ function draw() {
   context.strokeStyle = "#7ddb7f";
   context.lineWidth = size * 0.74;
   context.beginPath();
-  state.snake.forEach((p, i) => context[i ? "lineTo" : "moveTo"]((p.x + 0.5) * size, (p.y + 0.5) * size));
+  state.snake.forEach((p, i) => {
+    const previous = state.snake[i - 1];
+    const joined = previous && Math.abs(previous.x - p.x) + Math.abs(previous.y - p.y) === 1;
+    if (!joined) context.moveTo((p.x + 0.5) * size, (p.y + 0.5) * size);
+    context.lineTo((p.x + 0.5) * size, (p.y + 0.5) * size);
+  });
   context.stroke();
-  const [head, neck] = state.snake;
-  const dx = head.x - neck.x;
-  const dy = head.y - neck.y;
+  const [head] = state.snake;
+  const [dx, dy] = DIRECTIONS[state.direction];
   for (const side of [-1, 1]) {
     context.fillStyle = "#0c2410";
     context.beginPath();
@@ -47,7 +75,7 @@ function draw() {
     context.fill();
   }
   $("score").textContent = state.score;
-  $("best").textContent = best;
+  $("best").textContent = ranking()[0]?.score ?? 0;
 }
 
 function show(title, text, button) {
@@ -60,20 +88,30 @@ function show(title, text, button) {
   $("play").focus();
 }
 
-function tick() {
-  state = step(state);
-  if (state.score > best) {
-    best = state.score;
-    try { localStorage.setItem("snake-best", String(best)); } catch { best = state.score; }
+function finish(title, text) {
+  if (!assisted) {
+    scores[board()] = addScore(ranking(), state.score, new Date().toLocaleDateString("pl-PL"));
+    write("snake-scores", JSON.stringify(scores));
   }
+  renderRanking();
   draw();
-  if (state.status === "over") show("Koniec gry", `Zdobyte punkty: ${state.score}`, "Jeszcze raz");
-  else if (state.status === "won") show("Wygrana!", "Cała plansza jest Twoja.", "Jeszcze raz");
-  else timer = setTimeout(tick, delay(state.eaten));
+  show(title, assisted ? `${text} Wynik z autopilotem nie trafia do tabeli.` : text, "Jeszcze raz");
+}
+
+function tick() {
+  if ($("auto").checked) {
+    assisted = true;
+    state = { ...state, direction: autopilot(state), queue: [] };
+  }
+  state = step(state);
+  draw();
+  if (state.status === "over") finish("Koniec gry", `Zdobyte punkty: ${state.score}.`);
+  else if (state.status === "won") finish("Wygrana!", "Cała plansza jest Twoja.");
+  else timer = setTimeout(tick, delay(state.eaten, $("speed").value));
 }
 
 function play() {
-  if (state.status !== "playing") state = newGame();
+  if (state.status !== "playing") restart();
   $("overlay").hidden = true;
   $("play").blur();
   running = true;
@@ -88,6 +126,7 @@ function pause() {
 
 $("play").addEventListener("click", play);
 addEventListener("keydown", (event) => {
+  if (event.target.matches("select, input")) return;
   if (event.code === "Space") {
     event.preventDefault();
     if (!event.repeat) (running ? pause : play)();
@@ -108,4 +147,14 @@ canvas.addEventListener("pointermove", (event) => {
 for (const name of ["pointerup", "pointercancel"]) canvas.addEventListener(name, () => { touch = null; });
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 addEventListener("resize", draw);
-draw();
+try {
+  const saved = JSON.parse(read("snake-settings")) ?? {};
+  for (const [id, allowed] of Object.entries(MODES)) if (allowed.includes(saved[id])) $(id).value = saved[id];
+  $("wrap").checked = saved.wrap === true;
+} catch { $("wrap").checked = false; }
+for (const id of ["map", "speed", "wrap"]) $(id).addEventListener("change", () => {
+  write("snake-settings", JSON.stringify(settings()));
+  restart();
+  show("Gotowy?", "Zmiana ustawień zaczyna nową grę.", "Graj");
+});
+restart();

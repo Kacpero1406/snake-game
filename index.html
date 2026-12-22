@@ -6,21 +6,35 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <meta name="description" content="Steruj strzałkami, WSAD albo przesuwając palcem. Spacja zatrzymuje grę.">
   <title>Snake</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <h1>Snake</h1>
   <p class="lead">Steruj strzałkami, WSAD albo przesuwając palcem. Spacja zatrzymuje grę.</p>
-  <div class="top">
-    <div class="score">Punkty <b id="score">0</b></div>
-    <div class="score">Rekord <b id="best">0</b></div>
-  </div>
-  <div class="stage">
-    <canvas id="board" aria-label="Plansza gry Snake"></canvas>
-    <div id="overlay"><strong id="title">Gotowy?</strong><span id="text">Złote jabłko daje 3 punkty, ale szybko znika.</span><button type="button" class="primary" id="play">Graj</button></div>
+  <div class="game">
+    <div>
+      <div class="top"><span>Punkty <b id="score">0</b></span><span>Rekord <b id="best">0</b></span></div>
+      <div class="stage">
+        <canvas id="board" aria-label="Plansza gry Snake"></canvas>
+        <div id="overlay"><strong id="title">Gotowy?</strong><span id="text">Złote jabłko daje 3 punkty, ale szybko znika.</span><button type="button" class="primary" id="play">Graj</button></div>
+      </div>
+    </div>
+    <div>
+      <section class="card settings">
+        <h2>Ustawienia</h2>
+        <label>Mapa<select id="map"><option value="empty">Pusta</option><option value="pillars">Filary</option><option value="cross">Płoty</option><option value="rooms">Pokoje</option></select></label>
+        <label>Tempo<select id="speed"><option value="easy">Spokojne</option><option value="normal" selected>Normalne</option><option value="hard">Szybkie</option></select></label>
+        <label class="check"><input type="checkbox" id="wrap">Przechodzenie przez krawędzie</label>
+        <label class="check"><input type="checkbox" id="auto">Autopilot</label>
+      </section>
+      <section class="card"><h2>Najlepsze wyniki</h2><ol id="ranking"></ol></section>
+    </div>
   </div>
 </main>
+<footer class="site-footer"><span>Kacper Kulon</span><a href="https://github.com/Kacpero1406/snake-game">Kod na GitHubie</a><a href="https://github.com/Kacpero1406">Inne projekty</a></footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>
